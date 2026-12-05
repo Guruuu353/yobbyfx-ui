@@ -215,7 +215,10 @@ export default function Backtest() {
     catch (e) { setErr(errText(e)); } finally { setCbusy(false); setProg(""); }
   }
   async function useRow(r) {
-    await api.put("/engine/settings", { amd: r.engine.amd_mode, quality: r.engine.quality, daily_stop: r.engine.daily_stop });
+    const e = r.engine;
+    await api.put("/engine/settings", { amd: e.amd_mode, quality: e.quality, daily_stop: e.daily_stop, smc: e.smc,
+      ...(e.precision ? { precision: e.precision, rr_mode: e.rr_mode, reentry: !!e.reentry } : {}),
+      ...(e.exit ? { exit_mode: e.exit, early_exit: !!e.early } : {}) });
     if (r.engine.rr) setPref("rr", r.engine.rr);
     if (r.engine.rr) setF((x) => ({ ...x, risk_reward: r.engine.rr, breakeven_at_r: r.engine.be ?? x.breakeven_at_r }));
     setApplied((n) => n + 1);

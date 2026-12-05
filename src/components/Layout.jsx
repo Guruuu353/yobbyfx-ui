@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Bot, Newspaper, AlertTriangle, BarChart3, Bell, BookOpen, CircleUser, FlaskConical,
+import { Bot, CalendarRange, Newspaper, AlertTriangle, BarChart3, Bell, BookOpen, CircleUser, FlaskConical,
   LayoutDashboard, LineChart, ListChecks, LogOut, MoreHorizontal, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { LiveProvider, useLive } from "../context/LiveContext";
@@ -25,6 +25,7 @@ const NAV = [
   { to: "/alerts", label: "Alerts", icon: Bell },
   { to: "/signals", label: "Signals", icon: ListChecks },
   { to: "/market", label: "Market", icon: BarChart3 },
+  { to: "/longterm", label: "Long-term", icon: CalendarRange },
   { to: "/news", label: "News", icon: Newspaper },
   { to: "/backtest", label: "Backtest", icon: FlaskConical },
   { to: "/guide", label: "Manual", icon: BookOpen },

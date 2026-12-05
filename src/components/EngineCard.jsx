@@ -6,6 +6,9 @@ import { useLive } from "../context/LiveContext";
 
 export const SMC_OPTS = [{ value: "off", label: "Off" }, { value: "confirm", label: "Confirm" }, { value: "strict", label: "Strict" }];
 export const AMD_OPTS = [{ value: "off", label: "Off" }, { value: "confirm", label: "Confirm" }, { value: "require", label: "Required" }];
+export const PRECISION_OPTS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }, { value: "strict", label: "Strict" }];
+export const RR_OPTS = [{ value: "auto", label: "Automatic" }, { value: "fixed", label: "Fixed cap" }];
+export const EXIT_OPTS = [{ value: "smart", label: "Smart trail" }, { value: "classic", label: "Classic break-even" }];
 export const QUALITY_OPTS = [{ value: "standard", label: "Standard" }, { value: "selective", label: "Selective" }];
 
 /** Live engine strictness: AMD, quality and the daily stop. Same switches the backtest "Compare settings" table tests. */
@@ -23,6 +26,29 @@ export default function EngineCard({ reloadKey = 0 }) {
   return (
     <Card title="Engine strictness" icon={SlidersHorizontal}>
       <div className="space-y-3 text-xs text-gray-400">
+        <div>
+          <div className="text-sm text-gray-200 mb-1">Entry precision (v13)</div>
+          <Segmented size="sm" value={e.precision || "on"} onChange={(v) => save({ precision: v })} options={PRECISION_OPTS} />
+          <p className="mt-1 leading-snug"><b>On</b>: no buy inside / right under a supply zone (no sell into demand), no entries in stacked overlapping candles, and the trigger must be backed by structure (mini BOS, liquidity sweep, displacement + gap), not only RSI / MACD. <b>Strict</b>: also needs a displacement candle that left a fair value gap. Far fewer, cleaner trades.</p>
+        </div>
+        <div>
+          <div className="text-sm text-gray-200 mb-1">Reward : risk</div>
+          <Segmented size="sm" value={e.rr_mode || "auto"} onChange={(v) => save({ rr_mode: v })} options={RR_OPTS} />
+          <p className="mt-1 leading-snug"><b>Automatic</b>: the R:R you pick is only the <i>preferred</i> reward. Each signal aims at the nearest real wall (zone, liquidity, daily / weekly level) that is at least {e.rr_min ?? 1.5}R away and may run up to {e.rr_max ?? 5}R when the path is clear, so some signals have a small reward, others a big one (a bigger target asks for slightly more agreement). Your lot size always follows the stop distance, so the money at risk stays the same. <b>Fixed cap</b>: never aims past the R:R you chose.</p>
+        </div>
+        <div>
+          <div className="text-sm text-gray-200 mb-1">Exits</div>
+          <Segmented size="sm" value={e.exit_mode || "smart"} onChange={(v) => save({ exit_mode: v })} options={EXIT_OPTS} />
+          <p className="mt-1 leading-snug"><b>Smart trail</b>: at +1R the stop rises to -0.3R (a trade that showed +1R can no longer lose a full R, and the stop still sits far from price), at +1.5R it goes to +0.2R, and from +2R it trails behind the peak with a gap that grows with the trade. No more stop exactly at entry. <b>Classic</b>: stop to entry at +1R.</p>
+          <label className="mt-1.5 flex items-center justify-between gap-3">
+            <span>Close early when a trade never works (a candle closes 0.7R against it) / goes nowhere for 8 h</span>
+            <input type="checkbox" checked={!!e.early_exit} onChange={(ev) => save({ early_exit: ev.target.checked })} />
+          </label>
+        </div>
+        <label className="flex items-center justify-between gap-3">
+          <span><span className="block text-sm text-gray-200">Second chance after a stop-hunt</span><span className="block">One re-entry when a stopped trade's thesis is intact and price closes back beyond the old entry</span></span>
+          <input type="checkbox" checked={e.reentry !== false} onChange={(ev) => save({ reentry: ev.target.checked })} />
+        </label>
         <div>
           <div className="text-sm text-gray-200 mb-1">AMD (accumulation → manipulation → distribution)</div>
           <Segmented size="sm" value={e.amd} onChange={(v) => save({ amd: v })} options={AMD_OPTS} />

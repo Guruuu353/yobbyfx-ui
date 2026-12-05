@@ -31,10 +31,10 @@ export function useBridge({ pollMs = 8000, orders = true } = {}) {
 }
 
 export const ORDER_TONE = {
-  awaiting: "amber", queued: "blue", sent: "blue", open: "bull", closed: "gray",
+  awaiting: "amber", queued: "blue", sent: "blue", working: "gold", open: "bull", closed: "gray",
   rejected: "bear", failed: "bear", skipped: "gray", expired: "gray", cancelled: "gray",
 };
 export const ORDER_LABEL = {
-  awaiting: "Waiting for you", queued: "Queued for MT5", sent: "Sent to MT5", open: "Open in MT5", closed: "Closed",
+  awaiting: "Waiting for you", queued: "Queued for MT5", sent: "Sent to MT5", working: "Limit resting", open: "Open in MT5", closed: "Closed",
   rejected: "Refused by MT5", failed: "Failed", skipped: "Skipped", expired: "Expired", cancelled: "Cancelled",
 };

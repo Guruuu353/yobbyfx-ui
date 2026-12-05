@@ -179,6 +179,7 @@ function OrderRow({ o, onAct, busy }) {
         <button disabled={busy} onClick={() => onAct(o.id, "skip")} className="px-2 py-1 rounded-lg border border-border text-gray-400">Skip</button>
       </>}
       {o.status === "queued" && <button disabled={busy} onClick={() => onAct(o.id, "cancel")} className="px-2 py-1 rounded-lg border border-border text-gray-400">Cancel</button>}
+      {o.status === "working" && !o.close_requested && <button disabled={busy} onClick={() => onAct(o.id, "cancel")} className="px-2 py-1 rounded-lg border border-border text-gray-400">Cancel</button>}
       {(o.status === "open" || o.status === "sent") && !o.close_requested && o.ticket &&
         <button disabled={busy} onClick={() => onAct(o.id, "close")} className="px-2 py-1 rounded-lg border border-bear/50 text-bear">Close</button>}
       {o.close_requested && o.status !== "closed" && <span className="text-[10px] text-amber-400">closing…</span>}
@@ -365,13 +366,27 @@ export default function BridgeCard() {
               <Num label="Early size" value={cfg.early_risk_factor} step={0.1} min={0.1} max={1} suffix="× risk" hint="the rest is added on confirmation" onChange={(v) => set("early_risk_factor", v)} />
               <Num label="Give up after" value={cfg.early_ttl_bars} min={1} max={20} suffix="candles" hint="if the signal never comes" onChange={(v) => set("early_ttl_bars", v)} />
               <Toggle on={!!cfg.early_topup} onChange={(v) => set("early_topup", v)} label="Add the rest on confirmation" />
+              <Toggle on={cfg.early_strict !== false} onChange={(v) => set("early_strict", v)} label="Wait for the trigger candle to close" hint="Early trades placed while the trigger candle was still forming were the ones stopped out first." />
             </div>
           )}
         </div>
       </Group>
 
+      {/* ---- v13: how the trade is entered */}
+      <Group title="Entry type">
+        <label className="block"><span className="block text-[11px] text-gray-400 mb-1">How orders are placed</span>
+          <Segmented size="sm" value={cfg.entry_mode || "market"} onChange={(v) => set("entry_mode", v)} options={[{ value: "market", label: "Market (now)" }, { value: "limit", label: "Limit (pullback)" }, { value: "both", label: "Both (half + half)" }]} />
+          <span className="block text-[10px] text-gray-600 mt-0.5 leading-snug">Limit rests a pending order at the middle of the trigger candle with the SAME stop and target: smaller risk and a better reward, but price sometimes
+            runs away without filling it and the missed trades are often winners. It expires after a few candles. Test it first: Backtest, Compare settings, "LIMIT entry" row, and read the missed-trade result. Both = half the risk at the market now (keeps the runaway trades) and half as a limit order (gets the better price on pullbacks). Needs EA version 2.5 - re-attach the EA after updating, and try it on a demo account.</span></label>
+        <Num label="Same-currency limit" value={cfg.max_same_ccy ?? 2} step={1} min={0} max={8} suffix="trades per side" hint="BUY EURUSD + BUY GBPUSD are both 'short USD'. Refuses a new trade when this many open trades already make the same bet on one currency. 0 = off" onChange={(v) => set("max_same_ccy", v)} />
+      </Group>
+
       {/* ---- live trade management */}
       <Group title="Trade management (checked every ~2 s)">
+        <label className="block"><span className="block text-[11px] text-gray-400 mb-1">Stop management</span>
+          <Segmented size="sm" value={cfg.exit_mode || "smart"} onChange={(v) => set("exit_mode", v)} options={[{ value: "smart", label: "Smart trail" }, { value: "classic", label: "Classic" }]} />
+          <span className="block text-[10px] text-gray-600 mt-0.5 leading-snug">Smart: stop to -0.3R at +1R, to +0.2R at +1.5R, then trails behind the peak (the EA's own break-even is switched off). Classic uses the two numbers below and the break-even in Advanced.</span></label>
+        <Toggle on={!!cfg.early_exit} onChange={(v) => set("early_exit", v)} label="Close early when it never works" hint="Smart mode only: a trade that never reached +0.5R and is 0.7R against you, or goes nowhere for 8 h, is closed instead of waiting for the full stop." />
         <Num label="Trail from" value={cfg.trail_start_r} step={0.25} min={0} max={10} suffix="R" hint="0 = no trailing" onChange={(v) => set("trail_start_r", v)} />
         <Num label="Trail distance" value={cfg.trail_gap_r} step={0.25} min={0.2} max={5} suffix="R behind the peak" onChange={(v) => set("trail_gap_r", v)} />
         <Num label="Close if brain flips" value={cfg.flip_close_pct} min={50} max={100} suffix="%" hint="opposite side ready at this % while the trade is under +1R" onChange={(v) => set("flip_close_pct", v)} />
