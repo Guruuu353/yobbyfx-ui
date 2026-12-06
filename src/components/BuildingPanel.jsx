@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { AlertTriangle, Hourglass, Radar, Split, Zap } from "lucide-react";
 import { Card, Chip } from "./ui";
 import { ApprovalBar, ConfirmMeter, PctRing, ReactionNote, ShiftStrip, StagePipeline, StateBadge, ViewToggles, ZoomBar } from "./BrainBits";
+import { ExpectCard, FlowGuide } from "./ExpectPanel";
 import { useLive } from "../context/LiveContext";
 import { mmss, stateOf, useNow, useView } from "../lib/brain";
 import { symbolInfo } from "../lib/constants";
@@ -189,6 +190,9 @@ export default function BuildingPanel() {
             )}
           </div>
         )}
+
+        {lead && <FlowGuide side={lead} />}
+        {lead && <ExpectCard side={lead} brain={brain} precision={p} symbol={prefs.symbol} />}
 
         {brain && view.candles && <FormingCandle brain={brain} side={lead} precision={p} nowMs={now} />}
         {brain && view.patterns && (

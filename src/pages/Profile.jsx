@@ -5,6 +5,8 @@ import EngineCard from "../components/EngineCard";
 import HistoryCard from "../components/HistoryCard";
 import InviteCard from "../components/InviteCard";
 import BridgeCard from "../components/BridgeCard";
+import Mt5Panel from "../components/Mt5Panel";
+import { LearnCard } from "../components/ExpectPanel";
 import api from "../api";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useLive } from "../context/LiveContext";
@@ -80,6 +82,7 @@ export default function Profile() {
             <Stat label="Open" value={stats.open_signals} />
           </div>
         )}
+        <Mt5Panel />
         <BridgeCard />
         <InviteCard />
         <EngineCard />
@@ -112,6 +115,7 @@ export default function Profile() {
       </div>
 
       <div className="space-y-4">
+        <LearnCard symbol={prefs.symbol} tf={prefs.entryTF} />
         <Card title="Match MetaTrader 5" icon={MonitorSmartphone}>
           <p className="text-xs text-gray-500 mb-3">Yahoo is not your broker's feed. Four things make charts differ from MT5 — fix each one here:</p>
 

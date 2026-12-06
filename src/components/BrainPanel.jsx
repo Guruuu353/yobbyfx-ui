@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { BrainCircuit, Check, X } from "lucide-react";
+import { ExpectCard, FlowGuide } from "./ExpectPanel";
 import { AlertPrefs, PctRing, StagePipeline, StateBadge } from "./BrainBits";
 import { Chip, Segmented, Spinner } from "./ui";
 import { stateOf } from "../lib/brain";
@@ -115,6 +116,8 @@ export default function BrainPanel({ b, err, symbol }) {
       <div className="mt-2 flex justify-center">
         <Segmented size="sm" value={view} onChange={setView} options={[{ value: "lead", label: `Lead (${brain.lead})` }, { value: "BUY", label: "BUY" }, { value: "SELL", label: "SELL" }]} />
       </div>
+
+      <div className="mt-3 space-y-2"><FlowGuide side={side} /><ExpectCard side={side} brain={brain} precision={p} symbol={symbol} /></div>
 
       <Section right={<span className={cx("normal-case tracking-normal font-semibold", pf.perfect ? "text-bull blink-text" : "text-gray-400")}>{pf.passed}/{pf.total}{pf.perfect ? " · PERFECT ENTRY" : ""}</span>}>
         Perfect-entry checklist ({pf.direction})

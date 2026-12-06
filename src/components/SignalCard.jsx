@@ -1,3 +1,4 @@
+import { ExpectCard } from "./ExpectPanel";
 import React, { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Clock, Minus, Target, TrendingDown, TrendingUp } from "lucide-react";
 import { Card, Chip, Ring } from "./ui";
@@ -94,6 +95,10 @@ export default function SignalCard() {
             </div>
           )}
         </div>
+      )}
+
+      {(buy || sell) && s.brain?.sides?.[s.direction]?.expect && (
+        <div className="mt-3"><ExpectCard side={s.brain.sides[s.direction]} brain={s.brain} precision={p} symbol={prefs.symbol} /></div>
       )}
 
       {(buy || sell) && (() => {
