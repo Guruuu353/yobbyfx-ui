@@ -11,6 +11,7 @@ import Market from "./pages/Market.jsx";
 import LongTerm from "./pages/LongTerm";
 import News from "./pages/News";
 import Backtest from "./pages/Backtest.jsx";
+import StrategyLab from "./pages/StrategyLab.jsx";
 import Profile from "./pages/Profile.jsx";
 import Alerts from "./pages/Alerts.jsx";
 import Guide from "./pages/Guide.jsx";
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="signals" element={<Signals />} />
         <Route path="history" element={<Navigate to="/signals" replace />} />
         <Route path="backtest" element={<Backtest />} />
+        <Route path="lab" element={<StrategyLab />} />
         <Route path="profile" element={<Profile />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

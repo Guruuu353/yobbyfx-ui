@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Bot, CalendarRange, Newspaper, AlertTriangle, BarChart3, Bell, BookOpen, CircleUser, FlaskConical,
-  LayoutDashboard, LineChart, ListChecks, LogOut, MoreHorizontal, RefreshCw, X } from "lucide-react";
+  LayoutDashboard, LineChart, ListChecks, LogOut, Microscope, MoreHorizontal, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { LiveProvider, useLive } from "../context/LiveContext";
 import { Chip, ErrorBoundary, Segmented, SymbolSelect } from "./ui";
@@ -28,6 +28,7 @@ const NAV = [
   { to: "/longterm", label: "Long-term", icon: CalendarRange },
   { to: "/news", label: "News", icon: Newspaper },
   { to: "/backtest", label: "Backtest", icon: FlaskConical },
+  { to: "/lab", label: "Strategy Lab", icon: Microscope },
   { to: "/guide", label: "Manual", icon: BookOpen },
   { to: "/profile", label: "Profile", icon: CircleUser },
 ];

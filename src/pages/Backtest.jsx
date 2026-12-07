@@ -59,6 +59,11 @@ function Why({ d }) {
   );
 }
 
+const GATE = { extension: "price already stretched (RSI)", session: "outside London / New York", agreement: "agreement below your minimum", chop: "choppy market",
+  confluence: "trigger had too little backing", room: "no room to the target", risk: "stop too wide", news: "news blackout", momentum: "momentum against",
+  structure: "no structural backing", disp: "no displacement + gap", opp_zone: "inside an opposing zone", chop2: "stacked overlapping candles", cost: "spread too big", amd: "AMD rule" };
+const blockedText = (g) => Object.entries(g || {}).slice(0, 3).map(([k, n]) => `${GATE[k] || k} ${n}`).join(" · ");
+
 function Compare({ c, onUse }) {
   const best = c.recommended;
   return (
@@ -71,7 +76,7 @@ function Compare({ c, onUse }) {
           <tbody>
             {c.rows.map((r) => (
               <tr key={r.key} className={cx("border-t border-border/60 tabular-nums", r.key === best && "bg-gold/5")}>
-                <td className="py-2 pr-2">{r.label}{r.key === best && <Chip tone="gold" className="ml-2">best</Chip>}</td>
+                <td className="py-2 pr-2">{r.label}{r.key === best && <Chip tone="gold" className="ml-2">best</Chip>}{r.gate_blocks && Object.keys(r.gate_blocks).length > 0 && <div className="text-[10px] text-gray-600 leading-tight mt-0.5">candles stopped by: {blockedText(r.gate_blocks)}</div>}</td>
                 <td>{r.trades}</td><td>{r.win_rate}%</td>
                 <td className="text-gray-400">{r.avg_win_r != null ? `+${r.avg_win_r}` : "—"} / {r.avg_loss_r ?? "—"}</td>
                 <td className={r.net_r >= 0 ? "text-bull" : "text-bear"}>{r.net_r > 0 ? "+" : ""}{r.net_r}R</td>
@@ -185,7 +190,7 @@ const progText = (j) => (j?.progress ? `${j.progress.label || "Working"}${j.prog
 
 export default function Backtest() {
   const { prefs, setPref } = useLive();
-  const [f, setF] = useState({ symbol: prefs.symbol, entry_interval: prefs.entryTF, risk_reward: prefs.rr, min_agreement: prefs.minAgreement, sessions_only: prefs.sessionsOnly, style: prefs.scalp ? "scalp" : "swing", sens: prefs.sens || "normal", realistic_fill: true, period: "59d", news: "app" });
+  const [f, setF] = useState({ symbol: prefs.symbol, entry_interval: prefs.entryTF, risk_reward: prefs.rr, min_agreement: prefs.minAgreement, sessions_only: prefs.sessionsOnly, style: prefs.scalp ? "scalp" : "swing", sens: prefs.sens || "normal", realistic_fill: true, period: "59d", news: "app", compare_set: "quick" });
   const [res, setRes] = useState(null);
   const [runs, setRuns] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -243,10 +248,13 @@ export default function Backtest() {
           <button onClick={run} disabled={busy} className="h-10 rounded-xl bg-gold text-black font-bold flex items-center justify-center gap-2 disabled:opacity-60">
             {busy ? <Spinner className="!border-black/30 !border-t-black" /> : <Play size={16} />} {busy ? (prog || "Running…") : "Run backtest"}
           </button>
-          <button onClick={compare} disabled={cbusy || busy} title="Same data, six engine settings side by side"
+          <button onClick={compare} disabled={cbusy || busy} title="Same data, several engine settings side by side (runs in parallel)"
             className="h-10 rounded-xl border border-gold/50 text-gold font-semibold flex items-center justify-center gap-2 disabled:opacity-60 xl:col-start-5">
-            {cbusy ? <Spinner /> : <GitCompare size={16} />} {cbusy ? (prog || "Comparing… (15 runs)") : "Compare settings"}
+            {cbusy ? <Spinner /> : <GitCompare size={16} />} {cbusy ? (prog || "Comparing…") : `Compare settings (${f.compare_set === "full" ? "24 runs" : "9 runs"})`}
           </button>
+        </div>
+        <div className="text-xs text-gray-500 mt-3">Compare settings covers
+          <Segmented className="mt-1" options={[{ value: "quick", label: "The 9 that matter (minutes)" }, { value: "full", label: "All 24 (long)" }]} value={f.compare_set} onChange={(v) => setF({ ...f, compare_set: v })} />
         </div>
         <div className="max-w-sm mt-1"><Toggle on={f.style === "scalp"} onChange={(v) => setF({ ...f, style: v ? "scalp" : "swing" })} label="Scalp mode (1H-led, short-term)" hint="Off = swing: 4H and 1H must agree" /></div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">

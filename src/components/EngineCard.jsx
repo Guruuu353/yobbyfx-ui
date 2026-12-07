@@ -29,7 +29,7 @@ export default function EngineCard({ reloadKey = 0 }) {
         <div>
           <div className="text-sm text-gray-200 mb-1">Entry precision (v13)</div>
           <Segmented size="sm" value={e.precision || "on"} onChange={(v) => save({ precision: v })} options={PRECISION_OPTS} />
-          <p className="mt-1 leading-snug"><b>On</b>: no buy inside / right under a supply zone (no sell into demand), no entries in stacked overlapping candles, and the trigger must be backed by structure (mini BOS, liquidity sweep, displacement + gap), not only RSI / MACD. <b>Strict</b>: also needs a displacement candle that left a fair value gap. Far fewer, cleaner trades.</p>
+          <p className="mt-1 leading-snug"><b>On</b>: blocks a buy INSIDE a supply zone (a sell inside demand) and entries in stacked, overlapping candles; being just under a zone, or having only indicator backing (no mini BOS / sweep / displacement), lowers the score instead of blocking, so trades still come. <b>Strict</b>: those two become hard rules and it also needs a displacement candle that left a fair value gap - few trades. If a setting places nothing, run Backtest, Compare settings: each row says which rule stopped the candles.</p>
         </div>
         <div>
           <div className="text-sm text-gray-200 mb-1">Reward : risk</div>
