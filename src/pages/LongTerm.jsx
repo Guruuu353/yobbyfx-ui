@@ -3,7 +3,7 @@ import { CalendarRange, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import api from "../api";
 import { Card, Chip, Empty, Segmented, Spinner } from "../components/ui";
 import { symbolInfo } from "../lib/constants";
-import { cx, fmtPrice } from "../lib/format";
+import { cx, errText, fmtPrice } from "../lib/format";
 
 const tone = (b) => (b === "bullish" || b === "BUY" ? "bull" : b === "bearish" || b === "SELL" ? "bear" : "gray");
 const STATUS = {
@@ -127,7 +127,7 @@ export default function LongTerm() {
   const load = useCallback(async () => {
     setBusy(true); setErr(null);
     try { setData((await api.get("/market/position", { timeout: 120000 })).data); }
-    catch (e) { setErr(e?.response?.data?.detail?.message || "Could not load the long-term view."); }
+    catch (e) { setErr(e?.response?.data?.detail?.message || `Could not load the long-term view: ${errText(e)}`); }
     finally { setBusy(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
