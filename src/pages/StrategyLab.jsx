@@ -82,7 +82,7 @@ export default function StrategyLab() {
   const apply = async () => {
     const s = res?.settings; if (!s) return;
     try {
-      await api.put("/engine/settings", { amd: s.amd_mode, quality: s.quality, daily_stop: s.daily_stop, smc: s.smc, precision: s.precision, rr_mode: s.rr_mode, exit_mode: s.exit, reentry: s.reentry });
+      await api.put("/engine/settings", { amd: s.amd_mode, quality: s.quality, daily_stop: s.daily_stop, smc: s.smc, precision: s.precision, rr_mode: s.rr_mode, exit_mode: s.exit, reentry: s.reentry, auto_regime: !!s.auto_regime });
       setMsg("Applied to live signals. Entry type (market / limit / both) is set in Profile > MT5 bridge.");
     } catch (e) { setErr(errText(e)); }
   };

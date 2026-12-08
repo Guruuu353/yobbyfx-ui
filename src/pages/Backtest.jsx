@@ -64,10 +64,39 @@ const GATE = { extension: "price already stretched (RSI)", session: "outside Lon
   structure: "no structural backing", disp: "no displacement + gap", opp_zone: "inside an opposing zone", chop2: "stacked overlapping candles", cost: "spread too big", amd: "AMD rule" };
 const blockedText = (g) => Object.entries(g || {}).slice(0, 3).map(([k, n]) => `${GATE[k] || k} ${n}`).join(" · ");
 
+function LongTermBacktest() {
+  const [d, setD] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const run = async () => {
+    setBusy(true); setErr(null);
+    try { setD((await api.get("/backtest/longterm", { timeout: 300000 })).data); }
+    catch (e) { setErr(errText(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card title="Long-term signals · backtest" icon={GitCompare}>
+      <p className="text-xs text-gray-400 mb-2">Long-term ideas (1-3 weeks and 1-3 months) are now real signals: when one is ready and price is in its zone it is recorded, followed for weeks, and sent to MT5 only if you switch on "Long-term trades" in the bridge. This replays that same rule over each of your pairs' stored daily candles, using only what was known on each day.</p>
+      <button onClick={run} disabled={busy} className="px-3 py-1.5 rounded-lg border border-gold text-gold text-xs font-semibold disabled:opacity-50">{busy ? "Replaying daily history…" : "Test long-term signals on my pairs"}</button>
+      {err && <div className="text-xs text-bear mt-2">{err}</div>}
+      {d && (
+        <div className="mt-3 text-xs text-gray-300">
+          <div className="mb-2">{d.total.closed} finished calls · net {d.total.net_r > 0 ? "+" : ""}{d.total.net_r}R{d.total.avg_r != null ? ` (${d.total.avg_r > 0 ? "+" : ""}${d.total.avg_r}R each)` : ""}. <span className="text-gray-500">{d.note}</span></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[420px] tabular-nums">
+            <thead><tr className="text-[11px] uppercase text-gray-500 text-left"><th>Pair</th><th>Horizon</th><th>Calls</th><th>Win %</th><th>Net R</th></tr></thead>
+            <tbody>{d.rows.filter((x) => x.closed).map((x) => (
+              <tr key={x.symbol + x.horizon} className="border-t border-border/60"><td className="py-1">{x.symbol.replace("=X", "")}</td><td>{x.horizon}</td><td>{x.closed}</td><td>{x.win_rate ?? "-"}</td><td className={x.net_r >= 0 ? "text-bull" : "text-bear"}>{x.net_r}</td></tr>))}</tbody></table></div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Compare({ c, onUse }) {
   const best = c.recommended;
   return (
     <Card title={`Which setting loses least? · ${c.symbol} ${c.entry_interval} ${c.style} · ${c.days} days`} icon={GitCompare}>
+      {c.history_note && <div className="text-xs rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 px-3 py-2 mb-3 leading-snug">{c.history_note}</div>}
       <p className={cx("text-sm mb-3", best ? "text-gold" : "text-amber-300")}>{c.verdict}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
@@ -93,12 +122,15 @@ function Compare({ c, onUse }) {
   );
 }
 
+const REGIME = { trend: "Trending", range: "Ranging", volatile: "Volatile" };
 function Result({ r }) {
   const s = r.stats || {};
   const p = symbolInfo(r.symbol).precision;
   const closed = r.trades.filter((t) => t.result === "win" || t.result === "loss" || t.result === "breakeven");
   return (
     <div className="space-y-4">
+      {s.history_note && <div className="text-xs rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 px-3 py-2 leading-snug">{s.history_note}</div>}
+      {s.skipped && s.skipped.repeat > 0 && <div className="text-xs text-gray-400">{s.skipped.repeat} signals were refused as repeats: the same zone or price level that had already stopped out, or an idea already open (swing + scalp count as one).</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
         <Stat label="Trades" value={r.total_trades} sub={`${r.wins}W / ${r.losses}L${s.breakevens ? ` / ${s.breakevens} BE` : ""}`} />
         <Stat label="Win rate" value={`${r.win_rate}%`} tone={r.win_rate >= 40 ? "bull" : "amber"} sub={`break-even at ${(100 / (1 + (r.params?.rr || 2))).toFixed(0)}%`} />
@@ -158,7 +190,7 @@ function Result({ r }) {
       <p className="text-xs text-gray-500">
         Walk-forward on {r.stats?.bars ?? "?"} candles ({fmtDateTime(r.stats?.from_ts)} → {fmtDateTime(r.stats?.to_ts)}, {s.days ?? "?"} days, {s.trades_per_day ?? "?"} trades/day). Higher-timeframe context ({r.stats?.htf_source || "1H/4H"}) is used only after each bar closes.
         Same engine, daily/weekly levels and trade rules as the live scanner. Fills: {s.fill === "close" ? "at the signal candle's close, no costs" : `next candle's open, spread ${s.spread ?? 0} per trade (${s.total_cost_r ?? 0}R total cost)`}.
-        A candle touching both SL and TP counts as a loss. {s.skipped ? `Skipped: ${s.skipped.missed_fill} missed fills, ${s.skipped.overlap} overlapping setups, ${s.skipped.cooldown ?? 0} re-entries right after a stop-out.` : ""} News blackout: {s.news_level || "off"} ({s.news_windows ?? 0} windows; the calendar only knows releases the app has seen or can schedule - NFP, FOMC, claims - so older CPI days are not blocked).
+        A candle touching both SL and TP counts as a loss. {s.skipped ? `Skipped: ${s.skipped.missed_fill} missed fills, ${s.skipped.overlap} overlapping setups, ${s.skipped.cooldown ?? 0} re-entries right after a stop-out, ${s.skipped.repeat ?? 0} repeats of a zone that had already stopped out.` : ""} News blackout: {s.news_level || "off"} ({s.news_windows ?? 0} windows; the calendar only knows releases the app has seen or can schedule - NFP, FOMC, claims - so older CPI days are not blocked).
          Commission is not modelled.
         Past results do not guarantee future performance.
       </p>
@@ -275,6 +307,7 @@ export default function Backtest() {
       </Card>
 
       {cmp && <Compare c={cmp} onUse={useRow} />}
+      <LongTermBacktest />
       <div className="max-w-xl"><EngineCard reloadKey={applied} /></div>
 
       {runs.length > 1 && (

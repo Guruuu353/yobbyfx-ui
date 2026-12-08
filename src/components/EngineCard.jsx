@@ -22,10 +22,24 @@ export default function EngineCard({ reloadKey = 0 }) {
     try { const { data } = await api.put("/engine/settings", patch); setE(data); setMsg("Saved - live signals, chart history and backtests now use this."); refresh?.(); }
     catch { setMsg("Could not save."); }
   };
+  const { prefs } = useLive();
+  const [rg, setRg] = useState(null);
+  useEffect(() => { api.get("/engine/regime", { params: { symbol: prefs.symbol, interval: prefs.entryTF } }).then(({ data }) => setRg(data)).catch(() => setRg(null)); }, [prefs.symbol, prefs.entryTF, reloadKey, e?.auto_regime]);
   if (!e) return null;
+  const auto = !!e.auto_regime;
   return (
     <Card title="Engine strictness" icon={SlidersHorizontal}>
       <div className="space-y-3 text-xs text-gray-400">
+        <div className="rounded-lg border border-gold/30 bg-gold/5 p-2.5">
+          <label className="flex items-center justify-between gap-3">
+            <span><span className="block text-sm text-gray-100">Auto by market (recommended to try)</span>
+              <span className="block">No single setting fits every market. When on, the engine reads whether the pair is trending, ranging or in a volatile burst and uses the settings below for that situation instead of your fixed picks.</span></span>
+            <input type="checkbox" checked={auto} onChange={(ev) => save({ auto_regime: ev.target.checked })} />
+          </label>
+          {rg && <p className="mt-1.5 text-gray-300 leading-snug"><b>{rg.symbol.replace("=X", "")} {rg.interval} right now: {rg.label}</b> (straightness {rg.er}, ADX {rg.adx}, candle size {rg.atr_ratio}x normal). {rg.why}{auto ? "" : " (turn Auto on to use this)"}</p>}
+          <p className="mt-1 text-[11px] text-gray-500 leading-snug">Trending: precision On, standard quality, automatic reward, smart trail. Ranging: AMD required, strict smart-money, fixed reward, classic break-even. Volatile: strict precision, second chance after a stop-hunt. The fixed switches below are used when Auto is off. Test it first: Backtest, Compare settings, "AUTO by market" row.</p>
+        </div>
+        <div className={"space-y-3 " + (auto ? "opacity-50" : "")}>
         <div>
           <div className="text-sm text-gray-200 mb-1">Entry precision (v13)</div>
           <Segmented size="sm" value={e.precision || "on"} onChange={(v) => save({ precision: v })} options={PRECISION_OPTS} />
@@ -69,6 +83,7 @@ export default function EngineCard({ reloadKey = 0 }) {
           <input type="number" min={0} max={10} value={e.daily_stop} onChange={(ev) => save({ daily_stop: Number(ev.target.value) })}
             className="w-16 bg-panel2 border border-border rounded-lg px-2 py-1 text-gray-100 text-right" />
         </label>
+        </div>
         {msg && <div className="text-gray-500">{msg}</div>}
         <p className="text-[11px] text-gray-600">Not sure what to pick? Backtest → "Compare settings" runs every combination on your own data and shows which one loses least.</p>
       </div>

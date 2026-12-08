@@ -43,6 +43,27 @@ function Checks({ checks }) {
   );
 }
 
+function MakeSignals() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const go = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const { data } = await api.post("/market/position/scan", null, { timeout: 120000 });
+      const n = (data.results || []).filter((x) => x.recorded).length;
+      setMsg(n ? `${n} long-term signal${n > 1 ? "s" : ""} recorded - see Signals / History (style "position").` : "Nothing is ready right now. " + data.note);
+    } catch (e) { setMsg(errText(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="text-xs text-gray-400">
+      <button onClick={go} disabled={busy} className="px-3 py-1.5 rounded-lg border border-gold text-gold font-semibold disabled:opacity-50">{busy ? "Checking…" : "Turn ready ideas into signals now"}</button>
+      <span className="ml-2">The app also does this by itself every 6 h for your pairs. MT5 receives them only if "Long-term trades" is on in the bridge.</span>
+      {msg && <div className="mt-1 text-gray-300">{msg}</div>}
+    </div>
+  );
+}
+
 function Track({ symbol, horizon }) {
   const [t, setT] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -145,6 +166,7 @@ export default function LongTerm() {
         {err && <div className="mt-2 text-xs text-bear">{err}</div>}
       </Card>
 
+      <Card title="Long-term signals"><MakeSignals /></Card>
       <Card title="Best long-term trades" right={<Segmented size="sm" value={only} onChange={setOnly} options={[{ value: "best", label: "Best only" }, { value: "wait", label: "All with a plan" }, { value: "all", label: "Everything" }]} />}>
         {!data && busy && <div className="py-6 flex justify-center"><Spinner /></div>}
         {data && !ideas.length && <Empty>Nothing passes the filter right now - that is the filter working. Check again after the next daily close.</Empty>}
