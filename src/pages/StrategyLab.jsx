@@ -43,6 +43,16 @@ function Monitor({ symbol, tick }) {
   );
 }
 
+// A 404 here means the server answered "no such page": the backend running is older than this screen (restart it from the v14.1 folder),
+// or - when it happens while polling - the server restarted / has several workers and lost the in-memory job.
+const labErr = (e, stage) => {
+  if (e?.response?.status === 404) {
+    const d = e.response.data?.detail;
+    if (stage === "start" || d === "Not Found") return "The backend you are running does not have the Edge Finder yet (it answered 'Not Found'). Stop it, run the backend from the new GoldSignal_v13.zip folder (./run_backend.sh), then try again.";
+    return "The server lost this run (it restarted, or it runs several workers so the job was on another one). Start it again; if it keeps happening, run the backend with a single worker.";
+  }
+  return errText(e);
+};
 const Rx = (v) => (v == null ? "-" : `${v > 0 ? "+" : ""}${v}R`);
 
 function StatRow({ label, s }) {
@@ -70,19 +80,21 @@ function EdgeFinder() {
   const run = async () => {
     setBusy(true); setErr(null); setProg("Starting");
     try {
-      const { data: { job_id } } = await api.post("/lab/edge/run", { period, entry_interval: "15m", symbols: [] });
+      let job_id;
+      try { ({ data: { job_id } } = await api.post("/lab/edge/run", { period, entry_interval: "15m", symbols: [] })); }
+      catch (e) { throw new Error(labErr(e, "start")); }
       const t0 = Date.now();
       for (;;) {
         await new Promise((r) => setTimeout(r, 2500));
         if (!alive.current) return;
         let j;
         try { ({ data: j } = await api.get(`/lab/job/${job_id}`)); }
-        catch (e) { if ([404, 401].includes(e?.response?.status) || Date.now() - t0 > 40 * 60 * 1000) throw e; continue; }
+        catch (e) { if ([404, 401].includes(e?.response?.status) || Date.now() - t0 > 40 * 60 * 1000) throw new Error(labErr(e, "poll")); continue; }
         setProg(`${j.progress?.label || "Working"} (${Math.min(j.progress?.done ?? 0, j.progress?.total ?? 1)} of ${j.progress?.total ?? "?"}) · ${j.elapsed}s`);
         if (j.status === "done") { setRes(j.result); break; }
         if (j.status === "error") throw new Error(j.error || "The run failed");
       }
-    } catch (e) { setErr(errText(e)); }
+    } catch (e) { setErr(e?.message || errText(e)); }
     finally { setBusy(false); setProg(""); }
   };
 
@@ -117,6 +129,24 @@ function EdgeFinder() {
             <StatHead first="Agreement %" />
             {res.grade.agreement.map((g) => <StatRow key={g.bucket} label={g.bucket} s={g} />)}
           </div>
+          {res.veto && (
+            <div>
+              <div className="text-xs text-gray-200 mb-1">Do-not-trade list · built from the earlier trades, tested on the later ones</div>
+              <p className="text-xs text-gray-400 mb-1">{res.veto.note}</p>
+              {res.veto.ready && res.veto.avoid?.length > 0 && (
+                <>
+                  <div className="text-xs text-gray-300 mb-1">
+                    Later {res.veto.n_test} trades: all = <b>{Rx(res.veto.all.avg_r)}</b> · without the avoided conditions ({res.veto.kept.n}) = <b>{Rx(res.veto.kept.avg_r)}</b> · the avoided ones ({res.veto.dropped.n}) = <b>{Rx(res.veto.dropped.avg_r)}</b> · {Math.round(res.veto.p_edge * 100)}% sure the kept ones are above zero.
+                  </div>
+                  {res.veto.avoid.map((c) => (
+                    <div key={c.clue} className="text-[11px] border-t border-border/50 py-1">
+                      <span className="text-gray-100">{c.text}</span> · {c.n} trades · <b className="text-bear">{Rx(c.avg_r)}</b>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
           {res.hunt?.stops > 0 && <p className="text-xs text-gray-300"><b>Stop-hunts:</b> {res.hunt.hunted} of {res.hunt.stops} stop-outs ({res.hunt.pct}%). {res.hunt.note}</p>}
           <div className="grid sm:grid-cols-2 gap-3">
             {[["Conditions that lost most", res.conditions.worst], ["Conditions that did best", res.conditions.best]].map(([title, list]) => (
@@ -159,7 +189,9 @@ export default function StrategyLab() {
   const run = useCallback(async () => {
     setBusy(true); setErr(null); setMsg(null); setProg("Starting");
     try {
-      const { data: { job_id } } = await api.post("/lab/run", f);
+      let job_id;
+      try { ({ data: { job_id } } = await api.post("/lab/run", f)); }
+      catch (e) { throw new Error(labErr(e, "start")); }
       const t0 = Date.now();
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000));
