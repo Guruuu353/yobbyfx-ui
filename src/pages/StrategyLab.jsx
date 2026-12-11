@@ -147,6 +147,24 @@ function EdgeFinder() {
               )}
             </div>
           )}
+          {res.proven && (
+            <div>
+              <div className="text-xs text-gray-200 mb-1">Proven-conditions list · what won in the earlier trades, tested on the later ones</div>
+              <p className="text-xs text-gray-400 mb-1">{res.proven.note}</p>
+              {res.proven.ready && res.proven.good?.length > 0 && res.proven.kept && (
+                <>
+                  <div className="text-xs text-gray-300 mb-1">
+                    Later {res.proven.n_test} trades: all = <b>{Rx(res.proven.all.avg_r)}</b> · with a proven condition ({res.proven.kept.n}) = <b>{Rx(res.proven.kept.avg_r)}</b> · without ({res.proven.rest.n}) = <b>{Rx(res.proven.rest.avg_r)}</b> · {Math.round(res.proven.p_edge * 100)}% sure the proven ones are above zero.
+                  </div>
+                  {res.proven.good.map((c) => (
+                    <div key={c.clue} className="text-[11px] border-t border-border/50 py-1">
+                      <span className="text-gray-100">{c.text}</span> · {c.n} trades · <b className="text-bull">{Rx(c.avg_r)}</b>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
           {res.hunt?.stops > 0 && <p className="text-xs text-gray-300"><b>Stop-hunts:</b> {res.hunt.hunted} of {res.hunt.stops} stop-outs ({res.hunt.pct}%). {res.hunt.note}</p>}
           <div className="grid sm:grid-cols-2 gap-3">
             {[["Conditions that lost most", res.conditions.worst], ["Conditions that did best", res.conditions.best]].map(([title, list]) => (
