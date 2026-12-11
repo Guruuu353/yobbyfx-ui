@@ -266,6 +266,26 @@ function drawLevels(ctx, env, levels, precision) {
   });
 }
 
+// The level price is heading for next (nearest key level / opposite zone / liquidity pool in the direction of the trade or the bias):
+// a bright band + label, and a faint corridor from the current price to it, so "where is it going" is visible at a glance.
+function drawNextTarget(ctx, env, a, precision) {
+  const t = a.next_target;
+  if (!t || a.price == null) return;
+  const { y, W } = env;
+  const yt = y(t.price), yp = y(a.price);
+  if (yt == null || yp == null) return;
+  const buy = t.direction === "BUY";
+  const col = buy ? COLORS.bull : COLORS.bear;
+  ctx.save();
+  ctx.globalAlpha = 0.07;
+  ctx.fillStyle = col;
+  ctx.fillRect(0, Math.min(yt, yp), W, Math.abs(yt - yp));
+  ctx.restore();
+  hline(ctx, yt, 0, W, "#facc15", { width: 2.2, dash: [10, 4], alpha: 0.95 });
+  const dist = t.dist_atr != null ? ` · ${t.dist_atr} ATR away` : "";
+  label(ctx, `NEXT TARGET ${t.label} ${t.price.toFixed(precision)}${dist}`, 8, yt + (buy ? 13 : -7), "#facc15", { size: 10.5, bold: true, bg: "rgba(11,14,17,0.85)" });
+}
+
 function drawSessions(ctx, env) {
   const { x, H, sessionRuns } = env;
   sessionRuns.forEach((r) => {
@@ -425,6 +445,7 @@ export function drawOverlay(ctx, env) {
   if (a) {
     if (layers.sessions) drawSessionRanges(ctx, env, a.levels || []);
     if (layers.levels) drawLevels(ctx, env, a.levels || [], precision);
+    if (layers.levels) drawNextTarget(ctx, env, a, precision);
     // Structure of the timeframe being viewed (BOS/CHoCH, swings, OB/FVG, liquidity, trend lines).
     // On 4H / 1H the shared analysis IS that timeframe's structure.
     const own = tf === "4h" ? a["4h"] : tf === "1h" ? a["1h"] : env.own;

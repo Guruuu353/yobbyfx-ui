@@ -43,6 +43,102 @@ function Monitor({ symbol, tick }) {
   );
 }
 
+const Rx = (v) => (v == null ? "-" : `${v > 0 ? "+" : ""}${v}R`);
+
+function StatRow({ label, s }) {
+  return (
+    <div className="grid grid-cols-5 gap-2 text-[11px] border-t border-border/50 py-1 tabular-nums">
+      <span className="text-gray-200">{label}</span><span>{s.n}</span><span>{s.win_rate ?? "-"}%</span>
+      <span className={s.avg_r > 0 ? "text-bull" : "text-bear"}>{Rx(s.avg_r)}</span><span className={s.net_r >= 0 ? "text-bull" : "text-bear"}>{Rx(s.net_r)}</span>
+    </div>
+  );
+}
+const StatHead = ({ first }) => (
+  <div className="grid grid-cols-5 gap-2 text-[10px] uppercase text-gray-500 pb-1"><span>{first}</span><span>Trades</span><span>Win</span><span>Avg</span><span>Net</span></div>
+);
+
+function EdgeFinder() {
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [prog, setProg] = useState("");
+  const [err, setErr] = useState(null);
+  const [period, setPeriod] = useState("180d");
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => { api.get("/lab/edge/last").then(({ data }) => { if (data.result) setRes({ ...data.result, at: data.at }); }).catch(() => {}); }, []);
+
+  const run = async () => {
+    setBusy(true); setErr(null); setProg("Starting");
+    try {
+      const { data: { job_id } } = await api.post("/lab/edge/run", { period, entry_interval: "15m", symbols: [] });
+      const t0 = Date.now();
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2500));
+        if (!alive.current) return;
+        let j;
+        try { ({ data: j } = await api.get(`/lab/job/${job_id}`)); }
+        catch (e) { if ([404, 401].includes(e?.response?.status) || Date.now() - t0 > 40 * 60 * 1000) throw e; continue; }
+        setProg(`${j.progress?.label || "Working"} (${Math.min(j.progress?.done ?? 0, j.progress?.total ?? 1)} of ${j.progress?.total ?? "?"}) · ${j.elapsed}s`);
+        if (j.status === "done") { setRes(j.result); break; }
+        if (j.status === "error") throw new Error(j.error || "The run failed");
+      }
+    } catch (e) { setErr(errText(e)); }
+    finally { setBusy(false); setProg(""); }
+  };
+
+  const wf = res?.walk_forward;
+  return (
+    <Card title="Edge Finder · what separates winners from losers" icon={FlaskConical} right={busy ? <Spinner /> : null}>
+      <p className="text-xs text-gray-400 mb-2">Takes many trades from all your pairs (looser rules, so there is enough to learn from), teaches a model on the earlier 60% and tests it on the later 40% it has never seen. It shows whether the grade means anything, which conditions win or lose, and how many losses are stop-hunts. A filter is trusted only if it holds on the unseen trades.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented size="sm" value={period} onChange={setPeriod} options={[{ value: "90d", label: "90d" }, { value: "180d", label: "180d" }, { value: "365d", label: "1y" }]} />
+        <button onClick={run} disabled={busy} className="px-4 py-2 rounded-lg bg-gold text-black text-sm font-semibold disabled:opacity-50">{busy ? "Learning…" : "Learn from my pairs"}</button>
+      </div>
+      {busy && <div className="text-xs text-gray-400 mt-2">{prog} (about a minute per pair per 100 days on a small server)</div>}
+      {err && <div className="text-xs text-bear mt-2">{err}</div>}
+      {res && (
+        <div className="mt-3 space-y-3">
+          <div className={cx("rounded-lg border px-3 py-2 text-sm", wf?.validated ? "border-bull/40" : "border-bear/40")}>
+            {wf?.ready ? wf.note : wf?.note}
+          </div>
+          {wf?.ready && (
+            <div className="text-xs text-gray-300">
+              <div className="mb-1">Unseen trades ({wf.n_test}): taking all = <b>{Rx(wf.all.avg_r)}</b> each. Model's top 40% ({wf.kept.n}) = <b>{Rx(wf.kept.avg_r)}</b> each, {Math.round(wf.p_edge * 100)}% sure that is above zero. The rest = {Rx(wf.rest.avg_r)}.</div>
+              <StatHead first="Keep top" />
+              {wf.table.map((t) => <StatRow key={t.keep_pct} label={`${t.keep_pct}%`} s={t} />)}
+            </div>
+          )}
+          <div>
+            <div className="text-xs text-gray-200 mb-1">Does the grade / score predict winners?</div>
+            <p className="text-xs text-gray-400 mb-1">{res.grade.note}</p>
+            <StatHead first="Grade" />
+            {res.grade.grades.map((g) => <StatRow key={g.bucket} label={g.bucket} s={g} />)}
+            <div className="h-2" />
+            <StatHead first="Agreement %" />
+            {res.grade.agreement.map((g) => <StatRow key={g.bucket} label={g.bucket} s={g} />)}
+          </div>
+          {res.hunt?.stops > 0 && <p className="text-xs text-gray-300"><b>Stop-hunts:</b> {res.hunt.hunted} of {res.hunt.stops} stop-outs ({res.hunt.pct}%). {res.hunt.note}</p>}
+          <div className="grid sm:grid-cols-2 gap-3">
+            {[["Conditions that lost most", res.conditions.worst], ["Conditions that did best", res.conditions.best]].map(([title, list]) => (
+              <div key={title}>
+                <div className="text-xs text-gray-200 mb-1">{title} <span className="text-gray-500">(all trades avg {Rx(res.conditions.all.avg_r)})</span></div>
+                {list.length === 0 && <div className="text-[11px] text-gray-500">None with enough trades.</div>}
+                {list.map((c) => (
+                  <div key={c.clue} className="text-[11px] border-t border-border/50 py-1">
+                    <span className="text-gray-100">{c.text}</span> · {c.n} trades · {c.win_rate}% win · <b className={c.avg_r > 0 ? "text-bull" : "text-bear"}>{Rx(c.avg_r)}</b>
+                    <span className="text-gray-500"> · halves {Rx(c.first_half)} / {Rx(c.second_half)}{c.stable ? " (consistent)" : " (not consistent)"}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="text-[11px] text-gray-500">{res.n_trades} trades from {res.pairs.map((p) => `${p.symbol.replace("=X", "")} ${p.trades} (${Rx(p.net_r)})`).join(", ")}. {res.basis}{res.skipped_pairs?.length ? ` Skipped: ${res.skipped_pairs.join("; ")}` : ""}</div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function StrategyLab() {
   const { prefs } = useLive();
   const [f, setF] = useState({ symbol: prefs.symbol, entry_interval: prefs.entryTF === "5m" || prefs.entryTF === "30m" ? prefs.entryTF : "15m", period: "120d", risk_pct: 1 });
@@ -133,6 +229,7 @@ export default function StrategyLab() {
         </Card>
       )}
       {!res && !busy && <Empty>No lab result for this pair yet.</Empty>}
+      <EdgeFinder />
       <Monitor symbol={f.symbol} tick={tick} />
     </div>
   );
