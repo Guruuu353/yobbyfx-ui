@@ -39,6 +39,13 @@ export default function EngineCard({ reloadKey = 0 }) {
           {rg && <p className="mt-1.5 text-gray-300 leading-snug"><b>{rg.symbol.replace("=X", "")} {rg.interval} right now: {rg.label}</b> (straightness {rg.er}, ADX {rg.adx}, candle size {rg.atr_ratio}x normal). {rg.why}{auto ? "" : " (turn Auto on to use this)"}</p>}
           <p className="mt-1 text-[11px] text-gray-500 leading-snug">Trending: precision On, standard quality, automatic reward, smart trail. Ranging: AMD required, strict smart-money, fixed reward, classic break-even. Volatile: strict precision, second chance after a stop-hunt. The fixed switches below are used when Auto is off. Test it first: Backtest, Compare settings, "AUTO by market" row.</p>
         </div>
+        <div className="rounded-lg border border-border p-2.5">
+          <label className="flex items-center justify-between gap-3">
+            <span><span className="block text-sm text-gray-100">Model gate for app signals</span>
+              <span className="block">A signal is created only if the brain has not learned that setups like it usually lose (same rule the MT5 bridge uses). While the brain is still learning (under ~30 closed trades) it blocks nothing.</span></span>
+            <input type="checkbox" checked={!!e.model_gate} onChange={(ev) => save({ model_gate: ev.target.checked })} />
+          </label>
+        </div>
         <div className={"space-y-3 " + (auto ? "opacity-50" : "")}>
         <div>
           <div className="text-sm text-gray-200 mb-1">Entry precision (v13)</div>

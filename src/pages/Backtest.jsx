@@ -140,6 +140,30 @@ function Result({ r }) {
         <Stat label="Profit factor" value={s.profit_factor ?? "—"} />
         <Stat label="Max drawdown" value={`${s.max_drawdown_r ?? 0}R`} tone="bear" />
       </div>
+      {s.brain && (
+        <Card title="Brain · what it learned in this test">
+          <p className="text-xs text-gray-300">{s.brain.note}</p>
+          <div className="text-xs text-gray-400 mt-1">Scored {s.brain.scored} setups · skipped {s.brain.vetoed} ({s.brain.vetoed_wins} would have won, {s.brain.vetoed_losses} would have lost) · trained on {s.brain.learned_from} finished trades at the end.</div>
+        </Card>
+      )}
+      {s.money && (
+        <Card title={`Account simulation · $${s.money.start} at ${s.money.risk_pct}% risk per trade${s.money.compound ? " (compounding)" : ""}`}>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Stat label="End balance" value={`$${s.money.end}`} tone={s.money.profit >= 0 ? "bull" : "bear"} sub={`${s.money.profit >= 0 ? "+" : ""}$${s.money.profit} (${s.money.return_pct}%)`} />
+            <Stat label="Worst drawdown" value={`$${s.money.max_drawdown}`} tone="bear" sub={`${s.money.max_drawdown_pct}% of the peak`} />
+            <Stat label="Best / worst trade" value={`$${s.money.best_trade} / $${s.money.worst_trade}`} />
+            <Stat label="First trade risks" value={`$${s.money.first_trade_risk}`} />
+          </div>
+          {s.money.expect?.per_trade_pct !== undefined && (
+            <p className="text-xs text-gray-300 mt-2">
+              What to expect from this setting: {s.money.expect.per_trade_pct >= 0 ? "+" : ""}{s.money.expect.per_trade_pct}% of the account per trade on average
+              {s.money.expect.per_month_pct !== undefined ? `, about ${s.money.expect.per_month_pct >= 0 ? "+" : ""}${s.money.expect.per_month_pct}% a month at ${s.money.expect.trades_per_month} trades a month` : ""}
+              {s.money.expect.streak_loss_pct ? `. Its worst losing run cost about ${s.money.expect.streak_loss_pct}%` : ""}. {s.money.ruined ? "The account was wiped out in this test. " : ""}{s.money.expect.note}
+            </p>
+          )}
+          <div className="mt-2"><Equity curve={s.money.curve} /></div>
+        </Card>
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <Card title="Equity curve (R)" className="xl:col-span-2"><Equity curve={r.equity_curve} /></Card>
         <Card title="By session / direction">
@@ -240,7 +264,7 @@ export default function Backtest() {
   async function run() {
     setBusy(true); setErr(null);
     try {
-      const data = await runJob("run", { ...f, news: f.news === "app" ? null : f.news }, (j) => setProg(progText(j)));
+      const data = await runJob("run", { ...f, news: f.news === "app" ? null : f.news, brain: !!f.brain, balance: Number(f.balance) > 0 ? Number(f.balance) : null, risk_pct: Number(f.risk_pct) || 1 }, (j) => setProg(progText(j)));
       setRes(withParams(data));
       setRuns((x) => [data, ...x]);
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); setProg(""); }
@@ -248,7 +272,7 @@ export default function Backtest() {
 
   async function compare() {
     setCbusy(true); setErr(null); setCmp(null);
-    try { setCmp(await runJob("compare", { ...f, news: f.news === "app" ? null : f.news }, (j) => setProg(progText(j)))); }
+    try { setCmp(await runJob("compare", { ...f, news: f.news === "app" ? null : f.news, brain: false, balance: null }, (j) => setProg(progText(j)))); }
     catch (e) { setErr(errText(e)); } finally { setCbusy(false); setProg(""); }
   }
   async function useRow(r) {
@@ -301,6 +325,15 @@ export default function Backtest() {
           <Segmented className="mt-1" options={[{ value: "app", label: "App setting" }, { value: "off", label: "Off" }, { value: "high", label: "High" }, { value: "all", label: "High+med" }]} value={f.news} onChange={(v) => setF({ ...f, news: v })} />
         </div>
         <div className="max-w-sm mt-2"><Toggle on={f.realistic_fill} onChange={(v) => setF({ ...f, realistic_fill: v })} label="Realistic fills + spread" hint="Enter on the NEXT candle's open and pay the spread (about 1 basis point of price). Off = enter at the signal candle's close, no costs." /></div>
+        <div className="max-w-sm mt-1"><Toggle on={!!f.brain} onChange={(v) => setF({ ...f, brain: v })} label="Use the brain (learns as the test runs)" hint="The model learns from the trades that had already finished at each signal - never from the future - and skips setups it expects to lose. Starts blank every run, so the first ~30 trades are taken while it learns." /></div>
+        <div className="grid grid-cols-2 gap-3 max-w-sm mt-2">
+          <label className="text-xs text-gray-500">Simulate an account ($, optional)
+            <input type="number" min="0" inputMode="decimal" placeholder="e.g. 1000" value={f.balance ?? ""} onChange={(e) => setF({ ...f, balance: e.target.value })} className="mt-1 w-full rounded-lg bg-panel border border-border px-3 py-2 text-sm text-gray-100" />
+          </label>
+          <label className="text-xs text-gray-500">Risk per trade (%)
+            <input type="number" min="0.1" max="10" step="0.1" inputMode="decimal" value={f.risk_pct ?? 1} onChange={(e) => setF({ ...f, risk_pct: e.target.value })} className="mt-1 w-full rounded-lg bg-panel border border-border px-3 py-2 text-sm text-gray-100" />
+          </label>
+        </div>
         <div className="max-w-sm mt-1"><Toggle on={f.sessions_only} onChange={(v) => setF({ ...f, sessions_only: v })} label="London / New York only" /></div>
         <p className="text-xs text-gray-500">Yahoo only serves ~59 days of {f.entry_interval} candles at a time; anything longer comes from the candles this app has stored while running (it keeps growing). If the stored history is shorter than you asked for, the test uses what exists.</p>
         {err && <div className="text-sm text-bear mt-2 break-words">{err}</div>}
